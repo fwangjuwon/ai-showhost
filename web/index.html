@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 쇼호스트 PoC</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="layout">
+    <section class="stage" aria-label="쇼호스트 화면">
+      <div class="badge-ai">AI 가상인물</div>
+      <div class="live"><span class="dot"></span>LIVE</div>
+      <div id="avatar" class="avatar" aria-hidden="true"></div>
+      <div class="product-bar" id="productBar"></div>
+      <div class="subtitle" id="subtitle" aria-live="polite"></div>
+    </section>
+
+    <section class="side" aria-label="채팅">
+      <header class="side-head">
+        <div>
+          <h1>라이브 채팅</h1>
+          <div class="status"><span id="conn" class="conn off">연결 중…</span> · 대기 <b id="queueCount">0</b>건</div>
+        </div>
+        <div class="latency" title="입력부터 첫 음성까지 걸린 시간">
+          <span class="lat-label">첫 음성까지</span>
+          <span id="latency" class="lat-value">– ms</span>
+          <span id="latencyDetail" class="lat-detail"></span>
+        </div>
+      </header>
+
+      <ol id="log" class="log"></ol>
+
+      <div class="controls">
+        <fieldset class="modes">
+          <legend>마이크 모드</legend>
+          <label><input type="radio" name="mode" value="answer" checked> AI가 대답하기</label>
+          <label><input type="radio" name="mode" value="echo"> 내 말 그대로 읽기</label>
+        </fieldset>
+        <div class="buttons">
+          <button id="micBtn" class="btn mic" type="button">🎤 마이크 켜기</button>
+          <button id="stopBtn" class="btn stop" type="button">■ 말 멈추기</button>
+        </div>
+        <div id="micHint" class="hint"></div>
+        <form id="chatForm" class="chat-form" autocomplete="off">
+          <input id="chatInput" maxlength="300" placeholder="채팅을 입력하세요 (Enter로 전송)" aria-label="채팅 입력">
+          <button class="btn send" type="submit">전송</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="tts.js"></script>
+  <script src="avatar.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
