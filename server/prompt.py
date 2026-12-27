@@ -151,7 +151,7 @@ def _attribute_ok(sentence: str, start: int, end: int, pair: str, allowed: FactS
 # Perks a small model likes to invent. Blocked unless products.json mentions them.
 _PERK_WORDS = ("무료배송", "무료 배송", "배송비 무료", "증정", "사은품", "덤으로", "하나 더", "한 개 더", "1+1",
                "적립", "무이자", "할부", "쿠폰", "추가 할인", "추가할인", "환불", "반품", "a/s", "보증", "당일 배송",
-               "내일 도착", "재고", "한정")
+               "내일 도착", "재고", "한정", "혜택", "특가", "특별 할인", "추가 증정", "선착순", "마감 임박")
 
 
 def guard_sentence(sentence: str, allowed: set[str], products_text: str = "") -> str:

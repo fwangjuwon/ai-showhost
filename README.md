@@ -53,6 +53,7 @@ Ollama 없이 화면과 흐름만 볼 때는 `.env`에 `LLM_PROVIDER=fake`를 �
 | 항목 | 동작 |
 |---|---|
 | 빠른 첫 음성 | LLM이 답변을 다 만들기 전에 완성된 문장부터 바로 읽습니다 |
+| 받음말 | 질문을 받으면 "네, 고객님!" 같은 짧은 받음말을 바로 읽고, 그동안 모델이 답을 만듭니다. 가격·구성 질문은 서버 문장이 바로 나오므로 받음말을 생략합니다. `.env`의 `QUICK_ACK=0`으로 끌 수 있습니다. 화면에는 받음말까지 걸린 시간(큰 숫자)과 답변 첫 문장 도착 시간, 답변 첫 음성 시간이 따로 표시됩니다 |
 | 답변 길이 | 쇼호스트 말투 2~3문장. 3문장이 되면 생성을 멈춥니다 |
 | 상품 정보 | 가격이나 구성을 물으면 서버가 `data/products.json` 값으로 첫 문장을 직접 만듭니다. LLM 문장에 파일에 없는 숫자(원, %, 개, kg 등)나 혜택(무료 배송, 증정, 적립 등)이 나오면 "확인 후 안내드리겠습니다"로 바꿉니다 |
 | 없는 정보 | "확인 후 안내드리겠습니다"로 답합니다 |
@@ -91,7 +92,7 @@ tests/test_server.py
 - `{"type":"spoken","id"}`: 다 읽었다는 신호. 이걸 받아야 다음 큐 항목 시작 (60초 폴백)
 
 서버 → 브라우저
-- `queued`, `start`, `sentence{index,text}`, `done`, `stopped{reason:"stop"|"interrupt"}`, `error{message}`
+- `queued`, `start`, `sentence{index,text,ack?}`(받음말은 `ack:true`, `index:-1`), `done`, `stopped{reason:"stop"|"interrupt"}`, `error{message}`
 - 필터를 거치지 않은 LLM 토큰은 브라우저로 보내지 않습니다. 자막과 음성은 필터를 통과한 `sentence`만 씁니다.
 
 ## 교체 포인트

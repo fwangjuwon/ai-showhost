@@ -17,6 +17,9 @@ from .sentences import SentenceSplitter
 
 Send = Callable[[dict], Awaitable[None]]
 
+ACKS = ["네, 고객님!", "좋은 질문이에요, 고객님!", "네, 바로 알려드릴게요!"]
+_ACK_ONLY = re.compile(r"^\s*(네|예|아|좋은 질문이에요)[,!.\s]*(고객님)?[!.~\s]*$")
+
 
 @dataclass
 class Item:
@@ -45,6 +48,7 @@ class Session:
         self.history: list[dict] = []
         self._seq = 0
         self._spoken_deadline = 0.0
+        self._ack_i = -1
 
     # ---- messages from the browser -------------------------------------------------
     async def handle(self, msg: dict) -> None:
@@ -156,9 +160,17 @@ class Session:
     async def _answer(self, item: Item) -> None:
         facts = fact_sentences(item.text, self.products)
         user = item.text
+        # Quick acknowledgement: read right away while the model thinks (not counted as an answer sentence).
+        ack = None
+        if config.QUICK_ACK and not facts:
+            self._ack_i = (self._ack_i + 1) % len(ACKS)
+            ack = ACKS[self._ack_i]
+            await self.send({"type": "sentence", "id": item.id, "index": -1, "text": ack, "ack": True})
         if facts:
             user += ("\n\n(진행 메모: 다음 문장은 방금 이미 말했다. 반복하지 말고 이어서 1~2문장만 덧붙여라: "
                      + " ".join(facts) + ")")
+        elif ack:
+            user += f"\n\n(진행 메모: 방금 '{ack}'라고 받았다. 인사나 받음말을 반복하지 말고 바로 답하라.)"
         messages = [*self.history[-6:], {"role": "user", "content": user}]
         splitter = SentenceSplitter()
         said: list[str] = []
@@ -167,9 +179,13 @@ class Session:
 
         async def emit(sentence: str, trusted: bool = False) -> bool:
             if not trusted:
-                # the model tends to repeat the price/component line we already said: drop it
-                if fact_nums and fact_nums & set(re.findall(r"\d[\d,]*", sentence)):
+                # the model tends to repeat the price/component line we already said: drop a
+                # sentence that restates it (shares 2+ of its numbers), keep one that mentions it
+                shared = fact_nums & set(re.findall(r"\d[\d,]*", sentence))
+                if fact_nums and len(shared) >= min(2, len(fact_nums)):
                     return True
+                if (ack or said) and _ACK_ONLY.match(sentence):
+                    return True  # bare "네, 고객님." after we already started talking
                 sentence = guard_sentence(sentence, self.allowed, self._products_text)
             if said and sentence == said[-1]:
                 return len(said) < config.MAX_SENTENCES

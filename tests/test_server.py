@@ -77,6 +77,9 @@ def test_guard_replaces_unknown_numbers():
     ("배터리는 총 2개입니다.", True),
     ("2개의 배터리가 포함됩니다.", True),
     ("거치대는 총 1개입니다.", True),
+    # vague perks seen from gemma3:4b
+    ("지금 바로 구매하시면 특별한 혜택이 드립니다.", False),
+    ("지금 구매하시면 특별한 혜택이 더 있습니다!", False),
 ])
 def test_guard_checks_number_unit_and_attribute(sentence, ok):
     import json
@@ -126,7 +129,10 @@ def test_chat_streams_sentences_before_done_and_max_three():
         got = recv_until(ws, lambda m: m["type"] == "done")
         types = [m["type"] for m in got]
         assert types.index("sentence") < types.index("done")
-        sentences = [m["text"] for m in got if m["type"] == "sentence"]
+        sents = [m for m in got if m["type"] == "sentence"]
+        # quick acknowledgement first, flagged, then 1~3 real answer sentences
+        assert sents[0].get("ack") is True
+        sentences = [m["text"] for m in sents if not m.get("ack")]
         assert 1 <= len(sentences) <= 3
         assert "token" not in types  # unfiltered model text never goes to the browser
 
@@ -136,6 +142,41 @@ def test_price_question_first_sentence_is_from_file():
         ws.send_json({"type": "input", "id": "p", "source": "chat", "text": "가격이 얼마예요?"})
         got = recv_until(ws, lambda m: m["type"] == "sentence")
         assert "99,000원" in got[-1]["text"]
+        assert not got[-1].get("ack")  # fact line is instant already, no acknowledgement
+
+
+def test_quick_ack_off_and_ack_repeats_dropped(monkeypatch):
+    monkeypatch.setattr(config, "QUICK_ACK", False)
+    with client() as c, c.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "input", "id": "a", "source": "chat", "text": "안녕"})
+        got = recv_until(ws, lambda m: m["type"] == "done")
+        assert not any(m.get("ack") for m in got)
+    monkeypatch.setattr(config, "QUICK_ACK", True)
+    fake = SlowFake(chunks=["네, 고객님! ", "흡입력은 2단계로 조절됩니다. ", "지금 만나보세요!"])
+    with client(fake) as c, c.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "input", "id": "b", "source": "chat", "text": "흡입력 어때요?"})
+        got = recv_until(ws, lambda m: m["type"] == "done")
+        texts = [m["text"] for m in got if m["type"] == "sentence" and not m.get("ack")]
+        assert texts == ["흡입력은 2단계로 조절됩니다.", "지금 만나보세요!"]
+
+
+def test_price_mention_after_fact_is_kept():
+    fake = SlowFake(chunks=["오늘 방송가 99,000원이니 서두르세요! ", "정가 129,000원에서 99,000원입니다. "])
+    with client(fake) as c, c.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "input", "id": "p", "source": "chat", "text": "얼마예요?"})
+        got = recv_until(ws, lambda m: m["type"] == "done")
+        texts = [m["text"] for m in got if m["type"] == "sentence"]
+        assert "오늘 방송가 99,000원이니 서두르세요!" in texts      # mentions price once: kept
+        assert "정가 129,000원에서 99,000원입니다." not in texts     # restates the fact line: dropped
+
+
+def test_bare_filler_after_fact_line_is_dropped():
+    fake = SlowFake(chunks=["네, 고객님. ", "가볍고 편하게 쓰실 수 있어요!"])
+    with client(fake) as c, c.websocket_connect("/ws") as ws:
+        ws.send_json({"type": "input", "id": "p", "source": "chat", "text": "얼마예요?"})
+        got = recv_until(ws, lambda m: m["type"] == "done")
+        texts = [m["text"] for m in got if m["type"] == "sentence"]
+        assert "네, 고객님." not in texts and texts[-1] == "가볍고 편하게 쓰실 수 있어요!"
 
 
 def test_echo_mode_skips_llm_and_reads_verbatim():

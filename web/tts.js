@@ -1,10 +1,10 @@
 /*
  * TTS adapter. The app only uses this interface:
- *   tts.speak(id, text)   queue one sentence for answer `id`
+ *   tts.speak(id, text, meta)  queue one sentence for answer `id` (meta is passed back to onStart)
  *   tts.cancel(id?)       stop now (only answer `id` when given)
  *   tts.hasPending(id)    still speaking or queued for `id`?
  *   tts.speaking          true while audio plays
- *   callbacks: onStart(id, text), onEnd(id, text), onBoundary(), onIdle()
+ *   callbacks: onStart(id, text, meta), onEnd(id, text), onBoundary(), onIdle()
  * To use ElevenLabs etc. later, write another class with the same shape
  * (e.g. fetch audio from the server and play it) and swap it in app.js.
  */
@@ -32,9 +32,9 @@ class WebSpeechTTS {
     }
   }
 
-  speak(id, text) {
+  speak(id, text, meta = {}) {
     if (!this.supported || !text) return;
-    this.queue.push({ id, text });
+    this.queue.push({ id, text, meta });
     if (!this.current) this._next();
   }
 
@@ -77,7 +77,7 @@ class WebSpeechTTS {
     u.onstart = () => {
       if (this.current !== entry) return;
       this._setSpeaking(true);
-      this.onStart(item.id, item.text);
+      this.onStart(item.id, item.text, item.meta);
     };
     u.onboundary = () => { if (this.current === entry) this.onBoundary(); };
     const finish = () => {

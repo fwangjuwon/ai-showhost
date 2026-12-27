@@ -25,6 +25,8 @@ WEB_DIR = ROOT / "web"
 MAX_INPUT_CHARS = _int("MAX_INPUT_CHARS", 300)
 MAX_QUEUE = _int("MAX_QUEUE", 20)
 MAX_SENTENCES = _int("MAX_SENTENCES", 3)
+# Read a short acknowledgement ("네, 고객님!") at once while the model thinks. 0 = off.
+QUICK_ACK = _int("QUICK_ACK", 1) == 1
 # How long the server waits for the browser to finish speaking an answer
 # before moving on to the next queued input.
 SPOKEN_TIMEOUT_SEC = _int("SPOKEN_TIMEOUT_SEC", 60)

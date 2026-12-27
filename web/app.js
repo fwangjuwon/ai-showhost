@@ -65,14 +65,16 @@
       }
       case "sentence": {
         const info = sent.get(m.id);
-        if (info && !info.firstSentenceAt) info.firstSentenceAt = performance.now();
+        if (info && m.ack) info.hadAck = true;
+        if (info && !m.ack && !info.firstSentenceAt) info.firstSentenceAt = performance.now();
+        if (info && latencyId !== m.id) { latencyId = m.id; showLatency(m.id, info); }
         const b = hostBubbles.get(m.id);
         if (b) {
           const body = b.querySelector(".body");
           body.textContent = (body.textContent ? body.textContent + " " : "") + m.text;
           log.scrollTop = log.scrollHeight;
         }
-        tts.speak(m.id, m.text);
+        tts.speak(m.id, m.text, { ack: !!m.ack });
         break;
       }
       case "done":
@@ -108,19 +110,29 @@
   }
 
   // ---------- TTS + avatar + latency ----------
-  tts.onStart = (id, text) => {
+  // Latency panel: both times run from the same input moment to each utterance's onstart.
+  // The acknowledgement time is shown apart so it never hides the real answer latency.
+  let latencyId = null; // only the latest input updates the panel
+  function showLatency(id, info) {
+    if (id !== latencyId) return;
+    const ms = t => (t ? `${Math.round(t - info.t0)} ms` : "–");
+    $("latAck").textContent = info.ackSpokeAt ? ms(info.ackSpokeAt) : info.hadAck ? "–" : "생략";
+    $("latency").textContent = info.answerSpokeAt ? ms(info.answerSpokeAt) : "– ms";
+    $("latencyDetail").textContent =
+      `${info.source === "mic" ? "마이크" : "채팅"} · 서버 첫 문장 도착 ${ms(info.firstSentenceAt)}`;
+  }
+
+  tts.onStart = (id, text, meta = {}) => {
     avatar.setSpeaking(true);
     subtitle.textContent = text;
     pauseRecognition(); // never listen to our own voice
     send({ type: "speaking", id }); // keeps the server waiting while long text is read
     const info = sent.get(id);
-    if (info && !info.spokeAt) {
-      info.spokeAt = performance.now();
-      const total = Math.round(info.spokeAt - info.t0);
-      const first = info.firstSentenceAt ? Math.round(info.firstSentenceAt - info.t0) : null;
-      $("latency").textContent = `${total} ms`;
-      $("latencyDetail").textContent = `${info.source === "mic" ? "마이크" : "채팅"} · 첫 문장 도착 ${first ?? "–"} ms`;
-    }
+    if (!info) return;
+    const now = performance.now();
+    if (meta.ack && !info.ackSpokeAt) info.ackSpokeAt = now;
+    if (!meta.ack && !info.answerSpokeAt) info.answerSpokeAt = now;
+    showLatency(id, info);
   };
   tts.onBoundary = () => avatar.pulse();
   tts.onEnd = id => { avatar.setSpeaking(false); maybeAck(id); };

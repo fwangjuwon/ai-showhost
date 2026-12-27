@@ -22,9 +22,9 @@
           <h1>라이브 채팅</h1>
           <div class="status"><span id="conn" class="conn off">연결 중…</span> · 대기 <b id="queueCount">0</b>건</div>
         </div>
-        <div class="latency" title="입력부터 첫 음성까지 걸린 시간">
-          <span class="lat-label">첫 음성까지</span>
-          <span id="latency" class="lat-value">– ms</span>
+        <div class="latency" title="입력 시점부터 각 음성이 시작될 때까지 걸린 시간">
+          <div class="lat-row"><span class="lat-label">받음말까지</span> <span id="latAck" class="lat-small">–</span></div>
+          <div class="lat-row"><span class="lat-label">실제 첫 문장 음성까지</span> <span id="latency" class="lat-value">– ms</span></div>
           <span id="latencyDetail" class="lat-detail"></span>
         </div>
       </header>
