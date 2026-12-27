@@ -71,6 +71,12 @@ def test_guard_replaces_unknown_numbers():
     ("흡입력은 30단계로 조절됩니다.", False),
     ("충전 거치대 2개가 포함되어 있어요.", False),  # file says 거치대 1개
     ("정가는 129,000원이고 오늘만 29,000원입니다.", False),
+    # word order (gpt m79): attribute not right before the number
+    ("거치대는 총 2개입니다.", False),
+    ("2개의 거치대가 포함됩니다.", False),
+    ("배터리는 총 2개입니다.", True),
+    ("2개의 배터리가 포함됩니다.", True),
+    ("거치대는 총 1개입니다.", True),
 ])
 def test_guard_checks_number_unit_and_attribute(sentence, ok):
     import json

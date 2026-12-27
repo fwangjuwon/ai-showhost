@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import re
 import time
 from collections import deque
 from dataclasses import dataclass
@@ -162,8 +163,13 @@ class Session:
         splitter = SentenceSplitter()
         said: list[str] = []
 
+        fact_nums = set(re.findall(r"\d[\d,]*", " ".join(facts)))
+
         async def emit(sentence: str, trusted: bool = False) -> bool:
             if not trusted:
+                # the model tends to repeat the price/component line we already said: drop it
+                if fact_nums and fact_nums & set(re.findall(r"\d[\d,]*", sentence)):
+                    return True
                 sentence = guard_sentence(sentence, self.allowed, self._products_text)
             if said and sentence == said[-1]:
                 return len(said) < config.MAX_SENTENCES

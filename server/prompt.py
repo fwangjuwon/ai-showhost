@@ -124,17 +124,27 @@ def allowed_numbers(products: dict) -> FactSet:
 _PARTICLE = re.compile(r"(으로|에서|까지|부터|은|는|이|가|을|를|로|도|만|의|에|과|와|이고)$")
 
 
-def _attribute_ok(sentence: str, start: int, pair: str, allowed: FactSet) -> bool:
-    """If the word right before the number names something in products.json
-    (e.g. "거치대", "배터리", "무게"), the number+unit must appear in a fact about it."""
-    before = re.findall(r"[가-힣A-Za-z/]+", sentence[:start])
-    if not before:
-        return True
-    word = before[-1]
-    for w in (word, _PARTICLE.sub("", word)):
-        related = [p for text, p in allowed.facts if w and w in text]
-        if related:
-            return any(pair in p for p in related)
+_WORD = re.compile(r"[가-힣A-Za-z/]+")
+
+
+def _attribute_ok(sentence: str, start: int, end: int, pair: str, allowed: FactSet) -> bool:
+    """Find the product attribute this number belongs to: the nearest word in the same clause
+    that names something in products.json ("거치대", "배터리", "무게"), looking back first
+    ("거치대는 총 2개") and then forward ("2개의 거치대"). The number+unit must appear in a
+    fact about that attribute."""
+    clause_start = max(sentence.rfind(c, 0, start) for c in ",.!?") + 1
+    ends = [i for i in (sentence.find(c, end) for c in ",.!?") if i != -1]
+    clause_end = min(ends) if ends else len(sentence)
+    before = _WORD.findall(sentence[clause_start:start])[::-1]
+    after = _WORD.findall(sentence[end:clause_end])
+    after = after[1:] if after and re.match(r"^(의|이|가|은|는|을|를|로|으로|짜리)", sentence[end:]) else after
+    for word in [*before, *after]:
+        for w in (word, _PARTICLE.sub("", word)):
+            if len(w) < 2:
+                continue
+            related = [p for text, p in allowed.facts if w in text]
+            if related:
+                return any(pair in p for p in related)
     return True
 
 
@@ -152,7 +162,7 @@ def guard_sentence(sentence: str, allowed: set[str], products_text: str = "") ->
         pair = _norm(m.group(1)) + _unit(m.group(2))
         if pair not in allowed:
             return f"정확한 내용은 {UNKNOWN_REPLY}"
-        if isinstance(allowed, FactSet) and not _attribute_ok(sentence, m.start(), pair, allowed):
+        if isinstance(allowed, FactSet) and not _attribute_ok(sentence, m.start(), m.end(), pair, allowed):
             return f"정확한 내용은 {UNKNOWN_REPLY}"
     low = sentence.lower()
     src = products_text.lower()
